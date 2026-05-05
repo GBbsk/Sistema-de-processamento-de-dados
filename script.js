@@ -1,8 +1,20 @@
 const compose = (...functions) => fnInit => functions.reduceRight((valorAtual , fn) => fn(valorAtual ), fnInit)
 const pipe = (...functions) => fnInit => functions.reduce((valorAtual , fn) => fn(valorAtual ), fnInit)
 
-const filtrar = parametro => arr => arr.filter(parametro);
-const ordenar = comparador => arr => [...arr].sort(comparador)
+
+// fn reutilizaveis
+const ordenar = comparador => arr => [...arr].sort(comparador);
+const selecionar = quantidade => arr => arr.slice(0, quantidade);
+const filtrar = fnParametro => arr => arr.filter(fnParametro);
+const filtrarPorAno = ano => item => item.dataCadastro.startsWith(String(ano));
+const mapear = fnParametro => arr => arr.map(fnParametro);
+
+// funcoes de filtragem de vendas
+const totalVendas = valueInit => arr => arr.reduce((acc, valorAtual) => {
+  return acc + valorAtual.total
+}, valueInit);
+
+const exibirRelatorio = total => `O total de vendas é: ${total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`;
 
 const dados = {
   produtos: [
@@ -35,18 +47,73 @@ const dados = {
 };
 
 
-// filtrar por categoria
+// filtrar por categoria 
+// filtrar produtos ativos
 // ordernar pelo preco
 // ordernar por avaliacao
-// filtrar produtos ativos
-// filtrar por data
+// filtrar por data / filtrar(item => item.dataCadastro === 2024-03-05)
 
-const pipeResult = pipe(
-  filtrar(item => item.categoria === "Periféricos" && item.ativo === true),
-  ordenar((itemA, itemB) => itemB.preco - itemA.preco) 
-)
+const filterProductsResult = pipe(
+  // filtrar(item => item.categoria === "Periféricos"),
+  filtrar(filtrarPorAno(2024)),
+  filtrar(item => item.ativo === true),
+  ordenar((itemA, itemB) => itemB.preco - itemA.preco),
+  selecionar(10),
+  // mapear(item => ({nome: item.nome, qtdEstoque: item.estoque}))
+);
+
+console.table(filterProductsResult(dados.produtos))
+
+const filterVendasResult = pipe(
+  filtrar(nome => nome.vendedor === "Carlos"),
+  ordenar((a, b) => b.total - a.total),
+  totalVendas(0),
+  exibirRelatorio,
+);
+
+console.table(filterVendasResult(dados.vendas))
+
+// generator para processar grandes volumes de dados e nao travar tudo
+function* processarLotes(dados, tamanhoLote, fnProcessador){
+  for(let i = 0; i < dados.length; i += tamanhoLote){
+    const lote = dados.slice(i, i + tamanhoLote);
+    yield fnProcessador(lote)
+  }
+};
+
+const testeProcessarLotes = processarLotes(dados.produtos, 2, filterProductsResult)
+
+const lote1 = testeProcessarLotes.next();
+console.log('lote:', lote1.value); // O resultado do processamento
+
+// memoização para cache de resultados
+const memoize = fn => {
+  const cache = new Map();
+
+  return (...args) => {
+    const key = JSON.stringify(args)
+
+    if(cache.has(key)) return cache.get(key)
+    
+    const resultado = fn(...args);
+    cache.set(key, resultado);
+    return resultado
+  
+  };
+};
+
+const filterComMemoizacao = memoize(filterProductsResult)
+
+// Primeira chamada - calcula o tempo
+console.time('Primeira');
+console.table(filterComMemoizacao(dados.produtos));
+console.timeEnd('Primeira');
+
+// Segunda chamada - cache
+console.time('Segunda');
+console.table(filterComMemoizacao(dados.produtos));
+console.timeEnd('Segunda'); // mais rápido
 
 
-console.table(pipeResult(dados.produtos))
 
 

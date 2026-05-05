@@ -10,12 +10,12 @@ Memoização de resultados
 Lazy evaluation com generators
 Cache com TTL
 
-### Funções Avançadas:
+## Funções Avançadas:
 Currying para configuração
 Composition para pipelines
 Recursão para estruturas aninhadas
 
-#### Casos de Uso:
+## Casos de Uso:
 Processar lista de produtos
 Calcular estatísticas
 Agrupar por categoria
